@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>ESP32-C3 实时数据</title>
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<style>
+  body{margin:0;font-family:sans-serif;background:#f5f7fa}
+  h2{text-align:center;margin:12px 0}
+  #chart{width:100%;height:60vh}
+  .bar{text-align:center;color:#888;font-size:13px;margin-bottom:10px}
+</style>
+</head>
+<body>
+<h2>ESP32-C3 实时数据</h2>
+<div id="chart"></div>
+<div class="bar" id="bar">等待数据…</div>
+
+<script>
+  // ====== 只改这3行 ======
+  
+  const HOST = "zd2903ec.ala.cn-hangzhou.emqxsl.cn";  // 控制台「概览」连接地址，不带 wss://
+  const USER = "C3";
+  const PASS = "123456";
+  // =======================
+
+  const chart = echarts.init(document.getElementById('chart'));
+  const MAX = 30, xData = [], tempData = [], humiData = [];
+  chart.setOption({
+    tooltip: { trigger: 'axis' },
+    legend: { data: ['温度(℃)', '湿度(%RH)'] },
+    xAxis: { type: 'category', data: xData },
+    yAxis: [
+      { type: 'value', name: '℃', position: 'left' },
+      { type: 'value', name: '%RH', position: 'right', min: 0, max: 100 }
+    ],
+    series: [
+      { name: '温度(℃)', type: 'line', yAxisIndex: 0, data: tempData, smooth: true, showSymbol: false, itemStyle: { color: '#e67e22' } },
+      { name: '湿度(%RH)', type: 'line', yAxisIndex: 1, data: humiData, smooth: true, showSymbol: false, itemStyle: { color: '#2980b9' } }
+    ]
+  });
+
+  const bar = document.getElementById('bar');
+  const client = mqtt.connect('wss://' + HOST + ':8084/mqtt', {
+    clientId: 'web_' + Math.random().toString(16).slice(2, 8),
+    username: USER, password: PASS, clean: true, connectTimeout: 5000
+  });
+
+  client.on('connect', () => {
+    bar.textContent = '已连接，订阅 sensors/data';
+    client.subscribe('sensors/data', { qos: 0 });
+  });
+  client.on('message', (t, payload) => {
+    try {
+      const d = JSON.parse(payload.toString());
+      const temp = Number(d.temperature);   // 与固件 payload 字段一致
+      const humi = Number(d.humidity);
+      if (isNaN(temp) || isNaN(humi)) { return; }
+      // x 轴优先用设备上报的时间；未对时(固定值)则用浏览器时间
+      const stamp = (d.date && d.date !== '2000-01-01' && d.time)
+                    ? (d.date.slice(5) + ' ' + d.time)
+                    : new Date().toLocaleTimeString();
+      xData.push(stamp); tempData.push(temp); humiData.push(humi);
+      if (xData.length > MAX) { xData.shift(); tempData.shift(); humiData.shift(); }
+      chart.setOption({ xAxis: { data: xData }, series: [{ data: tempData }, { data: humiData }] });
+      bar.textContent = '最新：温度 ' + temp.toFixed(2) + '℃，湿度 ' + humi.toFixed(2) + '%RH  @' + stamp;
+    } catch (e) {}
+  });
+  client.on('error', e => { bar.textContent = '连接错误：' + e.message; });
+</script>
+</body>
+</html>
