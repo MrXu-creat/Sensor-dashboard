@@ -1,38 +1,52 @@
-### 3 分钟了解如何进入开发
+# ESP32-C3 传感器实时数据面板
 
-欢迎使用云效代码管理 Codeup，通过阅读以下内容，你可以快速熟悉 Codeup ，并立即开始今天的工作。
+通过 MQTT 实时接收 ESP32-C3 上报的温湿度数据，并用 ECharts 绘制曲线，支持浏览器本地持久化最近 **100 条** 历史数据。
 
-### 提交**文件**
+## 功能
 
-Codeup 支持两种方式进行代码提交：网页端提交，以及本地 Git 客户端提交。
+- WebSocket (wss) 连接 EMQX MQTT 服务器，订阅 `sensors/data` 主题
+- 实时曲线：温度(℃) / 湿度(%RH) 双 Y 轴折线图
+- X 轴优先使用设备上报的 `date` + `time`；设备未对时则使用浏览器本地时间
+- 历史数据保存在浏览器 `localStorage`（键名 `sensor_history_v1`），刷新/关闭页面不丢失
+- 仅保留最近 100 条，超出自动丢弃最旧数据；页面提供「清空历史」按钮
 
-* 如需体验本地命令行操作，请先安装 Git 工具，安装方法参见[安装Git](https://help.aliyun.com/document_detail/153800.html)。
+## 文件结构
 
-* 如需体验 SSH 方式克隆和提交代码，请先在平台账号内配置 SSH 公钥，配置方法参见[配置 SSH 密钥](https://help.aliyun.com/document_detail/153709.html)。
+```text
+index.html          页面（打开即用）
+libs/mqtt.min.js    MQTT.js 本地副本（备用）
+libs/echarts.min.js ECharts 本地副本（备用）
+README.md
+```
 
-* 如需体验 HTTP 方式克隆和提交代码，请先在平台账号内配置克隆账密，配置方法参见[配置 HTTPS 克隆账号密码](https://help.aliyun.com/document_detail/153710.html)。
+> `index.html` 默认通过 CDN 加载依赖；离线使用时可把 `<script src=...>` 改为引用 `libs/` 下的本地文件。
 
-现在，你可以在 Codeup 中提交代码文件了，跟着文档「[__提交第一行代码__](https://help.aliyun.com/document_detail/153707.html?spm=a2c4g.153710.0.0.3c213774PFSMIV#6a5dbb1063ai5)」一起操作试试看吧。
+## 使用方法
 
-<img src="https://img.alicdn.com/imgextra/i3/O1CN013zHrNR1oXgGu8ccvY_!!6000000005235-0-tps-2866-1268.jpg" width="100%" />
+1. 直接用浏览器打开 `index.html`（或部署到 GitHub Pages / 任意静态服务器）
+2. 修改文件顶部 3 行配置，指向你的 MQTT 服务器：
 
+```js
+const HOST = "zd2903ec.ala.cn-hangzhou.emqxsl.cn";  // EMQX 接入地址，不带 wss://
+const USER = "C3";        // MQTT 用户名
+const PASS = "123456";    // MQTT 密码
+```
 
-### 进行代码检测
+3. 页面内置连接参数：端口 `8084`，路径 `/mqtt`（即 `wss://HOST:8084/mqtt`），可按需在 `mqtt.connect(...)` 处调整
 
-开发过程中，为了更好的维护你的代码质量，你可以开启 Codeup 内置开箱即用的「[代码检测服务](https://help.aliyun.com/document_detail/434321.html)」，开启后提交或合并请求的变更将自动触发检测，识别代码编写规范和安全漏洞问题，并及时提供结果报表和修复建议。
+## 数据格式
 
-<img src="https://img.alicdn.com/imgextra/i2/O1CN01BRzI1I1IO0CR2i4Aw_!!6000000000882-0-tps-2862-1362.jpg" width="100%" />
+设备端向 `sensors/data` 发布 JSON，字段需与页面一致：
 
-### 开展代码评审
+```json
+{ "temperature": 26.5, "humidity": 55.2, "date": "2026-12-31", "time": "10:30:00" }
+```
 
-功能开发完毕后，通常你需要发起「[代码评审并执行合并](https://help.aliyun.com/document_detail/153872.html)」，Codeup 支持多人协作的代码评审服务，你可以通过「[保护分支设置合并规则](https://help.aliyun.com/document_detail/153873.html?spm=a2c4g.203108.0.0.430765d1l9tTRR#p-4on-aep-l5q)」策略及「[__合并请求设置__](https://help.aliyun.com/document_detail/153874.html?spm=a2c4g.153871.0.0.3d38686cJpcdJI)」对合并过程进行流程化管控，同时提供在线代码评审及冲突解决能力，让评审过程更加流畅。
+- `temperature` / `humidity`：数值，必填
+- `date` / `time`：可选；`date` 为固件默认值 `2000-01-01`（未对时）时自动改用浏览器时间
 
-<img src="https://img.alicdn.com/imgextra/i1/O1CN01MaBDFH1WWcGnQqMHy_!!6000000002796-0-tps-2592-1336.jpg" width="100%" />
+## 历史数据说明
 
-### 成员协作
-
-是时候邀请成员一起编写卓越的代码工程了，请点击左下角「成员」邀请你的小伙伴开始协作吧！
-
-### 更多
-
-Git 使用教学、高级功能指引等更多说明，参见[Codeup帮助文档](https://help.aliyun.com/document_detail/153402.html)。
+- 每收到一条新数据即写入 `localStorage`，并裁剪到最近 100 条（`index.html` 中 `MAX` 常量可调）
+- 历史数据按「域名 + 浏览器」隔离：换浏览器、换访问域名或清除站点数据都会导致历史清空
+- 点击页面「清空历史」按钮可立即清空重新记录

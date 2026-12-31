@@ -16,6 +16,7 @@
 <body>
 <h2>ESP32-C3 实时数据</h2>
 <div id="chart"></div>
+<div style="text-align:center;margin-bottom:8px"><button id="clearBtn" style="font-size:12px">清空历史</button></div>
 <div class="bar" id="bar">等待数据…</div>
 
 <script>
@@ -27,7 +28,7 @@
   // =======================
 
   const chart = echarts.init(document.getElementById('chart'));
-  const MAX = 30, xData = [], tempData = [], humiData = [];
+  const MAX = 100, xData = [], tempData = [], humiData = [];
   chart.setOption({
     tooltip: { trigger: 'axis' },
     legend: { data: ['温度(℃)', '湿度(%RH)'] },
@@ -40,6 +41,20 @@
       { name: '温度(℃)', type: 'line', yAxisIndex: 0, data: tempData, smooth: true, showSymbol: false, itemStyle: { color: '#e67e22' } },
       { name: '湿度(%RH)', type: 'line', yAxisIndex: 1, data: humiData, smooth: true, showSymbol: false, itemStyle: { color: '#2980b9' } }
     ]
+  });
+
+  // ===== 历史持久化：localStorage 保留最近 MAX 条 =====
+  const STORE_KEY = 'sensor_history_v1';
+  try {
+    for (const r of JSON.parse(localStorage.getItem(STORE_KEY) || '[]').slice(-MAX)) {
+      xData.push(r.t); tempData.push(r.temp); humiData.push(r.humi);
+    }
+    if (xData.length) chart.setOption({ xAxis: { data: xData }, series: [{ data: tempData }, { data: humiData }] });
+  } catch (e) {}
+  document.getElementById('clearBtn').addEventListener('click', () => {
+    localStorage.removeItem(STORE_KEY);
+    xData.length = tempData.length = humiData.length = 0;
+    chart.setOption({ xAxis: { data: xData }, series: [{ data: tempData }, { data: humiData }] });
   });
 
   const bar = document.getElementById('bar');
@@ -64,6 +79,7 @@
                     : new Date().toLocaleTimeString();
       xData.push(stamp); tempData.push(temp); humiData.push(humi);
       if (xData.length > MAX) { xData.shift(); tempData.shift(); humiData.shift(); }
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(xData.map((t, i) => ({ t, temp: tempData[i], humi: humiData[i] })))); } catch (e) {}
       chart.setOption({ xAxis: { data: xData }, series: [{ data: tempData }, { data: humiData }] });
       bar.textContent = '最新：温度 ' + temp.toFixed(2) + '℃，湿度 ' + humi.toFixed(2) + '%RH  @' + stamp;
     } catch (e) {}
