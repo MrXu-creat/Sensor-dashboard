@@ -6,6 +6,7 @@
 
 - WebSocket (wss) 连接 EMQX MQTT 服务器，订阅 `sensors/data` 主题
 - 实时曲线：温度(℃) / 湿度(%RH) 双 Y 轴折线图
+- 电池状态卡片：电池电压（绿色电池图标，填充随电量变化）、电量百分比（蓝色圆环）、充电电压（橙色闪电图标，充电中点亮）
 - X 轴优先使用设备上报的 `date` + `time`；设备未对时则使用浏览器本地时间
 - 历史数据保存在浏览器 `localStorage`（键名 `sensor_history_v1`），刷新/关闭页面不丢失
 - 仅保留最近 100 条，超出自动丢弃最旧数据；页面提供「清空历史」按钮
@@ -39,11 +40,12 @@ const PASS = "123456";    // MQTT 密码
 设备端向 `sensors/data` 发布 JSON，字段需与页面一致：
 
 ```json
-{ "temperature": 26.5, "humidity": 55.2, "date": "2026-12-31", "time": "10:30:00" }
+{ "temperature": 26.15, "humidity": 34.00, "batvol": 3.95, "batper": 88.8, "chgvol": 5.2, "date": "2026-12-31", "time": "10:30:00" }
 ```
 
 - `temperature` / `humidity`：数值，必填
 - `date` / `time`：可选；`date` 为固件默认值 `2000-01-01`（未对时）时自动改用浏览器时间
+- `batvol` / `batper` / `chgvol`：电池电压(V)、电量(%)、充电电压(V)，可选；缺失时卡片显示 `--`，电量 ≤20% 电池图标变红，`chgvol` > 4.4V 视为充电中点亮闪电图标
 
 ## 历史数据说明
 

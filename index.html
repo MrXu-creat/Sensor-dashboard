@@ -9,12 +9,44 @@
 <style>
   body{margin:0;font-family:sans-serif;background:#f5f7fa}
   h2{text-align:center;margin:12px 0}
-  #chart{width:100%;height:60vh}
+  #chart{width:100%;height:55vh}
   .bar{text-align:center;color:#888;font-size:13px;margin-bottom:10px}
+  .cards{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin:0 16px 12px}
+  .card{background:#fff;border-radius:16px;box-shadow:0 4px 16px rgba(0,0,0,.08);padding:14px 20px;min-width:190px;display:flex;justify-content:space-between;align-items:center;gap:18px}
+  .card .label{color:#666;font-size:14px;margin-bottom:6px}
+  .card .value{font-size:28px;font-weight:700;color:#333}
+  .card .value.green{color:#2ecc71}
+  .card .value.orange{color:#f39c12}
+  .card .value.blue{color:#3498db}
 </style>
 </head>
 <body>
 <h2>ESP32-C3 实时数据</h2>
+<div class="cards">
+  <div class="card">
+    <div><div class="label">电池电压</div><div class="value green" id="vBatvol">-- V</div></div>
+    <svg width="64" height="34" viewBox="0 0 64 34">
+      <rect x="2" y="4" width="54" height="26" rx="5" fill="none" stroke="#2ecc71" stroke-width="2.5"/>
+      <rect x="58" y="12" width="5" height="10" rx="2" fill="#2ecc71"/>
+      <rect id="batFill" x="5" y="7" width="0" height="20" rx="3" fill="#2ecc71"/>
+    </svg>
+  </div>
+  <div class="card">
+    <div><div class="label">电池电量</div><div class="value blue" id="vBatper">--%</div></div>
+    <svg width="56" height="56" viewBox="0 0 56 56">
+      <circle cx="28" cy="28" r="24" fill="none" stroke="#e8f4fd" stroke-width="6"/>
+      <circle id="perRing" cx="28" cy="28" r="24" fill="none" stroke="#3498db" stroke-width="6" stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="150.8" transform="rotate(-90 28 28)"/>
+      <text id="perText" x="28" y="33" text-anchor="middle" font-size="14" fill="#3498db"></text>
+    </svg>
+  </div>
+  <div class="card">
+    <div><div class="label">充电电压</div><div class="value orange" id="vChgvol">-- V</div></div>
+    <svg id="chgIcon" width="44" height="44" viewBox="0 0 44 44" style="opacity:.3">
+      <rect x="2" y="2" width="40" height="40" rx="10" fill="#fff3e0"/>
+      <path d="M24 8 L14 25 h7 l-3 11 12-18 h-7 z" fill="#f39c12"/>
+    </svg>
+  </div>
+</div>
 <div id="chart"></div>
 <div style="text-align:center;margin-bottom:8px"><button id="clearBtn" style="font-size:12px">清空历史</button></div>
 <div class="bar" id="bar">等待数据…</div>
@@ -57,6 +89,22 @@
     chart.setOption({ xAxis: { data: xData }, series: [{ data: tempData }, { data: humiData }] });
   });
 
+  function updateBattery(d) {
+    const batvol = Number(d.batvol), batper = Number(d.batper), chgvol = Number(d.chgvol);
+    const p = isNaN(batper) ? null : Math.max(0, Math.min(100, batper));
+    document.getElementById('vBatvol').textContent = isNaN(batvol) ? '-- V' : batvol.toFixed(2) + ' V';
+    document.getElementById('vChgvol').textContent = isNaN(chgvol) ? '-- V' : chgvol.toFixed(2) + ' V';
+    document.getElementById('vBatper').textContent = p === null ? '--%' : p.toFixed(1) + '%';
+    const fill = document.getElementById('batFill');
+    const low = p !== null && p <= 20;
+    fill.setAttribute('width', p === null ? 0 : 48 * p / 100);
+    fill.setAttribute('fill', low ? '#e74c3c' : '#2ecc71');
+    const C = 150.8;
+    document.getElementById('perRing').setAttribute('stroke-dashoffset', p === null ? C : C * (1 - p / 100));
+    document.getElementById('perText').textContent = p === null ? '' : Math.round(p);
+    document.getElementById('chgIcon').style.opacity = (!isNaN(chgvol) && chgvol > 4.4) ? '1' : '0.3';
+  }
+
   const bar = document.getElementById('bar');
   const client = mqtt.connect('wss://' + HOST + ':8084/mqtt', {
     clientId: 'web_' + Math.random().toString(16).slice(2, 8),
@@ -73,6 +121,7 @@
       const temp = Number(d.temperature);   // 与固件 payload 字段一致
       const humi = Number(d.humidity);
       if (isNaN(temp) || isNaN(humi)) { return; }
+      updateBattery(d);
       // x 轴优先用设备上报的时间；未对时(固定值)则用浏览器时间
       const stamp = (d.date && d.date !== '2000-01-01' && d.time)
                     ? (d.date.slice(5) + ' ' + d.time)
