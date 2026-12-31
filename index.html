@@ -24,6 +24,25 @@
 <h2>ESP32-C3 实时数据</h2>
 <div class="cards">
   <div class="card">
+    <div><div class="label">温度</div><div class="value" id="vTemp" style="color:#e67e22">-- ℃</div></div>
+    <svg width="44" height="44" viewBox="0 0 48 48">
+      <rect x="2" y="2" width="44" height="44" rx="11" fill="#fdf0e6"/>
+      <path d="M21 11 a3 3 0 0 1 6 0 v13.5 a7.5 7.5 0 1 1 -6 0 Z" fill="none" stroke="#e67e22" stroke-width="2.6"/>
+      <circle cx="24" cy="32.5" r="3.6" fill="#e67e22"/>
+      <line x1="24" y1="30" x2="24" y2="17" stroke="#e67e22" stroke-width="2.6" stroke-linecap="round"/>
+      <line x1="30" y1="15" x2="33" y2="15" stroke="#e67e22" stroke-width="2" stroke-linecap="round"/>
+      <line x1="30" y1="21" x2="33" y2="21" stroke="#e67e22" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <div class="card">
+    <div><div class="label">湿度</div><div class="value" id="vHumi" style="color:#2980b9">-- %RH</div></div>
+    <svg width="44" height="44" viewBox="0 0 48 48">
+      <rect x="2" y="2" width="44" height="44" rx="11" fill="#e8f2fb"/>
+      <path d="M24 9 C24 9 13 22.5 13 29.5 a11 11 0 0 0 22 0 C35 22.5 24 9 24 9 Z" fill="#2980b9"/>
+      <path d="M19 29 a5.5 5.5 0 0 0 4 5.3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <div class="card">
     <div><div class="label">电池电压</div><div class="value green" id="vBatvol">-- V</div></div>
     <svg width="64" height="34" viewBox="0 0 64 34">
       <rect x="2" y="4" width="54" height="26" rx="5" fill="none" stroke="#2ecc71" stroke-width="2.5"/>
@@ -122,6 +141,8 @@
       const humi = Number(d.humidity);
       if (isNaN(temp) || isNaN(humi)) { return; }
       updateBattery(d);
+      document.getElementById('vTemp').textContent = temp.toFixed(2) + ' ℃';
+      document.getElementById('vHumi').textContent = humi.toFixed(2) + ' %RH';
       // x 轴优先用设备上报的时间；未对时(固定值)则用浏览器时间
       const stamp = (d.date && d.date !== '2000-01-01' && d.time)
                     ? (d.date.slice(5) + ' ' + d.time)
